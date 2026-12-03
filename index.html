@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>قاعة الامتحان</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@600;700&display=swap">
+<style>
+  /* Layout: single reading column; sticky timer bar on top; one question at a time with a numbered navigator. */
+  :root {
+    --bg: #F3F6F8;
+    --surface: #FFFFFF;
+    --fg: #13222B;
+    --muted: #5A6B75;
+    --line: #D5DEE3;
+    --accent: #0A6C74;
+    --accent-fg: #FFFFFF;
+    --accent-soft: #DDF0F1;
+    --warn: #8F5400;
+    --warn-soft: #FFF1D6;
+    --danger: #B3261E;
+    --danger-soft: #FBE3E1;
+    --good: #1E7B46;
+    --good-soft: #DEF3E7;
+    --scrim: rgba(19, 34, 43, 0.55);
+    --font-display: "Noto Kufi Arabic", "IBM Plex Sans Arabic", Tahoma, system-ui, sans-serif;
+    --font-body: "IBM Plex Sans Arabic", Tahoma, system-ui, sans-serif;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E161B;
+      --surface: #152229;
+      --fg: #E6EEF1;
+      --muted: #93A5AE;
+      --line: #263740;
+      --accent: #4FC3CB;
+      --accent-fg: #062428;
+      --accent-soft: #14343A;
+      --warn: #F2B54B;
+      --warn-soft: #3A2C10;
+      --danger: #FF8A80;
+      --danger-soft: #3D1917;
+      --good: #6CD39A;
+      --good-soft: #14301F;
+      --scrim: rgba(0, 0, 0, 0.7);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E161B;
+    --surface: #152229;
+    --fg: #E6EEF1;
+    --muted: #93A5AE;
+    --line: #263740;
+    --accent: #4FC3CB;
+    --accent-fg: #062428;
+    --accent-soft: #14343A;
+    --warn: #F2B54B;
+    --warn-soft: #3A2C10;
+    --danger: #FF8A80;
+    --danger-soft: #3D1917;
+    --good: #6CD39A;
+    --good-soft: #14301F;
+    --scrim: rgba(0, 0, 0, 0.7);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.7;
+    padding-block: 0;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--surface);
+    z-index: 10;
+  }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.4; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; }
+  .wrap {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { padding-block: 28px 48px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* Buttons */
+  .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 10px 18px;
+    min-height: 44px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:focus-visible, .opt:focus-within, .nav-btn:focus-visible, input[type="text"]:focus-visible, .check input:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+  .eyebrow { font-size: 13px; letter-spacing: 0.04em; color: var(--accent); font-weight: 600; }
+  .muted { color: var(--muted); }
+
+  /* Start screen */
+  .hero h1 { font-size: clamp(26px, 6vw, 38px); margin-top: 6px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .fact {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 14px;
+    background: var(--bg);
+    min-width: 0;
+  }
+  .fact b { display: block; font-family: var(--font-display); font-size: 20px; font-variant-numeric: tabular-nums; }
+  .fact span { font-size: 13px; color: var(--muted); }
+  .rules { margin: 14px 0 0; padding: 0 20px 0 0; display: flex; flex-direction: column; gap: 8px; }
+  .rules li::marker { color: var(--accent); }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+  .field label { font-weight: 600; }
+  input[type="text"] {
+    font: inherit;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    min-height: 46px;
+    width: 100%;
+  }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
+  .form-error { color: var(--danger); font-size: 14px; min-height: 22px; margin-top: 10px; }
+  .sample-note { font-size: 14px; background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 10px 14px; }
+
+  /* Exam bar */
+  .bar {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; }
+  .bar-title { min-width: 0; }
+  .bar-title strong { display: block; font-family: var(--font-display); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-title span { font-size: 13px; color: var(--muted); }
+  .bar-side { display: flex; align-items: center; gap: 12px; flex: none; }
+  .viol {
+    font-size: 13px;
+    border-radius: 999px;
+    padding: 3px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .viol.has { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+  .timer {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+    min-width: 5.2ch;
+    text-align: center;
+  }
+  .timer.low { color: var(--warn); }
+  .timer.critical { color: var(--danger); }
+  .meter { height: 4px; background: var(--line); }
+  .meter span {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--accent);
+    transform-origin: right center;
+    transition: transform 0.3s linear;
+  }
+  .meter.low span { background: var(--warn); }
+  .meter.critical span { background: var(--danger); }
+
+  /* Question */
+  .q-card { display: flex; flex-direction: column; gap: 18px; user-select: none; -webkit-user-select: none; }
+  .q-count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .q-text { font-size: clamp(18px, 4.4vw, 22px); font-family: var(--font-display); font-weight: 600; line-height: 1.7; }
+  .opts { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+    cursor: pointer;
+    min-width: 0;
+  }
+  .opt:hover { border-color: var(--accent); }
+  .opt input { accent-color: var(--accent); width: 20px; height: 20px; flex: none; margin: 0; }
+  .opt.is-picked { border-color: var(--accent); background: var(--accent-soft); }
+  .opt span { min-width: 0; overflow-wrap: anywhere; }
+  .q-nav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .navigator { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+  .nav-btn {
+    appearance: none;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .nav-btn.is-done { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .nav-btn.is-current { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .nav-legend { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  /* Result */
+  .badge { display: inline-block; font-size: 14px; font-weight: 600; border-radius: 999px; padding: 4px 14px; }
+  .badge.ok { background: var(--good-soft); color: var(--good); }
+  .badge.time { background: var(--warn-soft); color: var(--warn); }
+  .badge.cheat { background: var(--danger-soft); color: var(--danger); }
+  .score { font-family: var(--font-display); font-size: clamp(44px, 14vw, 72px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: 12px; }
+  .score small { font-size: 0.4em; color: var(--muted); font-weight: 600; }
+  .log { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .log li { display: flex; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); font-size: 15px; min-width: 0; }
+  .log time { font-variant-numeric: tabular-nums; direction: ltr; flex: none; font-weight: 600; }
+  .log span { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Dialog */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--scrim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .dlg {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border-radius: 14px;
+    border: 2px solid var(--line);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dlg.danger { border-color: var(--danger); }
+  .dlg.danger h2 { color: var(--danger); }
+  .dlg-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .dlg-actions .btn { flex: 1 1 140px; }
+
+  @media (max-width: 480px) {
+    .panel { padding: 16px; }
+    .timer { font-size: 22px; }
+    .viol { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .meter span { transition: none; }
+  }
+</style>
+
+
+</head>
+<body>
+<div id="app" dir="rtl" lang="ar">
+
+  <!-- Start screen -->
+  <main id="screen-start" class="wrap page">
+    <section class="hero">
+      <p class="eyebrow">امتحان تجريبي</p>
+      <h1 id="s-title"></h1>
+      <div class="facts" id="s-facts"></div>
+    </section>
+    <section class="panel">
+      <h2 style="font-size:18px">قبل أن تبدأ</h2>
+      <ul class="rules" id="s-rules"></ul>
+      <div class="field">
+        <label for="name">الاسم الكامل</label>
+        <input type="text" id="name" autocomplete="off" maxlength="60" placeholder="اكتب اسمك كما في كشف الأسماء">
+      </div>
+      <label class="check" for="agree">
+        <input type="checkbox" id="agree">
+        <span>قرأت الشروط وأوافق عليها.</span>
+      </label>
+      <p class="form-error" id="s-error" role="alert"></p>
+      <button class="btn btn-primary" id="btn-start" type="button" style="width:100%">ابدأ الامتحان</button>
+    </section>
+    <p class="sample-note">الأسئلة الحالية نموذج للتجربة. يمكن استبدالها بأسئلتك وتعديل المدة وعدد التنبيهات.</p>
+  </main>
+
+  <!-- Exam screen -->
+  <div id="screen-exam" hidden>
+    <header class="bar">
+      <div class="wrap bar-row">
+        <div class="bar-title">
+          <strong id="e-title"></strong>
+          <span id="e-student"></span>
+        </div>
+        <div class="bar-side">
+          <span class="viol" id="e-viol"></span>
+          <div class="timer" id="timer" dir="ltr" role="timer" aria-label="الوقت المتبقي">00:00</div>
+        </div>
+      </div>
+      <div class="meter" id="meter-wrap"><span id="meter"></span></div>
+    </header>
+    <main class="wrap page">
+      <section class="panel q-card" aria-live="polite">
+        <p class="q-count" id="q-count"></p>
+        <p class="q-text" id="q-text"></p>
+        <div class="opts" id="q-opts" role="radiogroup" aria-labelledby="q-text"></div>
+        <div class="q-nav">
+          <button class="btn" id="btn-prev" type="button">السابق</button>
+          <button class="btn btn-primary" id="btn-next" type="button">التالي</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2 style="font-size:16px; margin-bottom:12px">قائمة الأسئلة</h2>
+        <div class="navigator" id="navigator"></div>
+        <p class="nav-legend" id="nav-legend"></p>
+      </section>
+    </main>
+  </div>
+
+  <!-- Result screen -->
+  <main id="screen-result" class="wrap page" hidden>
+    <section class="panel">
+      <span class="badge" id="r-badge"></span>
+      <p class="muted" id="r-reason" style="margin-top:10px"></p>
+      <div class="score" id="r-score"></div>
+      <p class="muted" id="r-detail"></p>
+    </section>
+    <section class="panel">
+      <h2 style="font-size:18px">سجل المحاولات</h2>
+      <p class="muted" id="r-nolog" hidden>لم تُسجَّل أي محاولة غش.</p>
+      <ul class="log" id="r-log"></ul>
+    </section>
+    <p class="muted" id="r-student"></p>
+    <button class="btn" id="btn-reset" type="button" style="align-self:flex-start">إعادة التجربة من البداية</button>
+  </main>
+
+  <!-- Dialog (warning / confirm) -->
+  <div class="scrim" id="scrim" hidden>
+    <div class="dlg" id="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-text">
+      <h2 id="dlg-title"></h2>
+      <p id="dlg-text"></p>
+      <div class="dlg-actions" id="dlg-actions"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  /* ---- إعدادات الامتحان: عدّلها حسب حاجتك ---- */
+  var EXAM = {
+    title: "مبادئ البرمجة",
+    durationMinutes: 15,
+    maxViolations: 3,
+    questions: [
+      { q: "ما ناتج التعبير 7 % 3 في أغلب لغات البرمجة؟", options: ["1", "2", "0", "3"], answer: 0 },
+      { q: "أي بنية بيانات تتبع مبدأ «الداخل أولًا يخرج أولًا» (FIFO)؟", options: ["المكدس (Stack)", "الطابور (Queue)", "الشجرة (Tree)", "المصفوفة (Array)"], answer: 1 },
+      { q: "ما التعقيد الزمني للبحث الثنائي في مصفوفة مرتّبة؟", options: ["O(n)", "O(log n)", "O(n²)", "O(1)"], answer: 1 },
+      { q: "في لغة Java، أي كلمة مفتاحية تمنع وراثة الصنف؟", options: ["static", "final", "abstract", "private"], answer: 1 },
+      { q: "أي مما يلي ليس نوعًا بدائيًا في Java؟", options: ["int", "boolean", "String", "double"], answer: 2 },
+      { q: "كم يساوي العدد الثنائي 1010 في النظام العشري؟", options: ["8", "10", "12", "14"], answer: 1 },
+      { q: "ما المنفذ الافتراضي لبروتوكول HTTPS؟", options: ["80", "443", "21", "22"], answer: 1 },
+      { q: "ما الذي يحدث عند استدعاء دالة تعيد نفسها دون حالة توقف؟", options: ["تعمل مرة واحدة فقط", "تنتهي بأمان دائمًا", "تستمر حتى يمتلئ المكدس (Stack Overflow)", "يتجاهلها المترجم"], answer: 2 }
+    ]
+  };
+
+  var KEY = "exam-state-v1";
+  var TOTAL = EXAM.questions.length;
+  var DURATION_MS = EXAM.durationMinutes * 60 * 1000;
+  var REASONS = {
+    time: { badge: "انتهى الوقت", cls: "time", text: "انتهى الوقت المحدد وأُغلق الامتحان وسُلِّم تلقائيًا." },
+    cheat: { badge: "أُغلق بسبب الغش", cls: "cheat", text: "تجاوزت الحد المسموح من المحاولات، فأُغلق الامتحان فورًا وسُلِّمت الإجابات المسجّلة." },
+    submit: { badge: "تم التسليم", cls: "ok", text: "سلّمت الامتحان قبل انتهاء الوقت." }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  function fresh() {
+    return { name: "", status: "idle", startedAt: 0, endsAt: 0, finishedAt: 0, answers: {}, violations: [], current: 0, reason: "" };
+  }
+  function load() {
+    try { var r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  }
+  var S = load() || fresh();
+  var tickId = null;
+  var lastFlag = 0;
+  var fsEntered = false;
+
+  function show(name) {
+    ["start", "exam", "result"].forEach(function (n) { $("screen-" + n).hidden = (n !== name); });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---- شاشة البداية ---- */
+  function buildStart() {
+    $("s-title").textContent = EXAM.title;
+    var facts = $("s-facts");
+    facts.textContent = "";
+    [[String(EXAM.durationMinutes), "دقيقة"], [String(TOTAL), "أسئلة"], [String(EXAM.maxViolations), "تنبيهات قبل الإغلاق"]].forEach(function (f) {
+      var d = el("div", "fact");
+      d.appendChild(el("b", null, f[0]));
+      d.appendChild(el("span", null, f[1]));
+      facts.appendChild(d);
+    });
+    var rules = [
+      "يبدأ العدّاد عند الضغط على «ابدأ الامتحان» ولا يتوقف.",
+      "عند انتهاء الوقت يُغلق الامتحان ويُسلَّم تلقائيًا.",
+      "يُمنع مغادرة التبويب أو النافذة، والنسخ واللصق، والنقر بالزر الأيمن، وفتح أدوات المطوّر.",
+      "كل محاولة تظهر لك تنبيهًا. عند المحاولة رقم " + EXAM.maxViolations + " يُغلق الامتحان فورًا.",
+      "تحديث الصفحة لا يعيد العدّاد، وتُحسب محاولة."
+    ];
+    var ul = $("s-rules");
+    ul.textContent = "";
+    rules.forEach(function (t) { ul.appendChild(el("li", null, t)); });
+  }
+
+  function startExam() {
+    var name = $("name").value.trim();
+    var err = $("s-error");
+    if (name.length < 3) { err.textContent = "اكتب اسمك الكامل (ثلاثة أحرف على الأقل)."; $("name").focus(); return; }
+    if (!$("agree").checked) { err.textContent = "يجب الموافقة على الشروط للمتابعة."; return; }
+    err.textContent = "";
+    var now = Date.now();
+    S = fresh();
+    S.name = name;
+    S.status = "running";
+    S.startedAt = now;
+    S.endsAt = now + DURATION_MS;
+    save();
+    enterFs();
+    openExam();
+  }
+
+  function enterFs() {
+    try {
+      var d = document.documentElement;
+      if (d.requestFullscreen) {
+        d.requestFullscreen().then(function () { fsEntered = true; }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function leaveFs() {
+    fsEntered = false;
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
+  }
+
+  /* ---- شاشة الامتحان ---- */
+  function openExam() {
+    $("e-title").textContent = EXAM.title;
+    $("e-student").textContent = S.name;
+    buildNavigator();
+    renderQuestion();
+    updateViol();
+    show("exam");
+    tick();
+    clearInterval(tickId);
+    tickId = setInterval(tick, 250);
+  }
+
+  function buildNavigator() {
+    var nav = $("navigator");
+    nav.textContent = "";
+    for (var i = 0; i < TOTAL; i++) {
+      (function (idx) {
+        var b = el("button", "nav-btn", String(idx + 1));
+        b.type = "button";
+        b.setAttribute("aria-label", "السؤال " + (idx + 1));
+        b.addEventListener("click", function () { S.current = idx; save(); renderQuestion(); });
+        nav.appendChild(b);
+      })(i);
+    }
+  }
+
+  function renderQuestion() {
+    var i = S.current;
+    var q = EXAM.questions[i];
+    $("q-count").textContent = "السؤال " + (i + 1) + " من " + TOTAL;
+    $("q-text").textContent = q.q;
+    var box = $("q-opts");
+    box.textContent = "";
+    q.options.forEach(function (text, k) {
+      var id = "opt-" + i + "-" + k;
+      var label = el("label", "opt" + (S.answers[i] === k ? " is-picked" : ""));
+      label.setAttribute("for", id);
+      var inp = document.createElement("input");
+      inp.type = "radio";
+      inp.name = "q" + i;
+      inp.id = id;
+      inp.checked = S.answers[i] === k;
+      inp.addEventListener("change", function () {
+        S.answers[i] = k;
+        save();
+        Array.prototype.forEach.call(box.children, function (c) { c.classList.remove("is-picked"); });
+        label.classList.add("is-picked");
+        updateNavigator();
+      });
+      label.appendChild(inp);
+      label.appendChild(el("span", null, text));
+      box.appendChild(label);
+    });
+    $("btn-prev").disabled = i === 0;
+    $("btn-next").textContent = i === TOTAL - 1 ? "مراجعة وتسليم" : "التالي";
+    updateNavigator();
+  }
+
+  function updateNavigator() {
+    var btns = $("navigator").children;
+    var done = 0;
+    for (var i = 0; i < btns.length; i++) {
+      var answered = S.answers[i] != null;
+      if (answered) done++;
+      btns[i].classList.toggle("is-done", answered && i !== S.current);
+      btns[i].classList.toggle("is-current", i === S.current);
+    }
+    $("nav-legend").textContent = "أجبت عن " + done + " من " + TOTAL + " أسئلة.";
+  }
+
+  function updateViol() {
+    var n = S.violations.length;
+    var v = $("e-viol");
+    v.textContent = "التنبيهات " + n + "/" + EXAM.maxViolations;
+    v.classList.toggle("has", n > 0);
+  }
+
+  function fmt(ms) {
+    var s = Math.ceil(ms / 1000);
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    return (h > 0 ? h + ":" + pad(m) : pad(m)) + ":" + pad(sec);
+  }
+
+  function tick() {
+    if (S.status !== "running") return;
+    var rem = Math.max(0, S.endsAt - Date.now());
+    var t = $("timer");
+    t.textContent = fmt(rem);
+    var low = rem <= 5 * 60 * 1000;
+    var crit = rem <= 60 * 1000;
+    t.classList.toggle("low", low && !crit);
+    t.classList.toggle("critical", crit);
+    var mw = $("meter-wrap");
+    mw.classList.toggle("low", low && !crit);
+    mw.classList.toggle("critical", crit);
+    $("meter").style.transform = "scaleX(" + (rem / DURATION_MS).toFixed(4) + ")";
+    if (rem <= 0) finish("time");
+  }
+
+  /* ---- الحوار ---- */
+  function openDlg(opts) {
+    var d = $("dlg");
+    d.className = "dlg" + (opts.tone === "danger" ? " danger" : "");
+    $("dlg-title").textContent = opts.title;
+    $("dlg-text").textContent = opts.text;
+    var acts = $("dlg-actions");
+    acts.textContent = "";
+    var first = null;
+    opts.actions.forEach(function (a) {
+      var b = el("button", "btn" + (a.primary ? " btn-primary" : "") + (a.danger ? " btn-danger" : ""), a.label);
+      b.type = "button";
+      b.addEventListener("click", function () { closeDlg(); if (a.fn) a.fn(); });
+      acts.appendChild(b);
+      if (!first) first = b;
+    });
+    $("scrim").hidden = false;
+    if (first) first.focus();
+  }
+  function closeDlg() { $("scrim").hidden = true; }
+
+  function confirmSubmit() {
+    var left = TOTAL - Object.keys(S.answers).length;
+    openDlg({
+      title: "تسليم الامتحان؟",
+      text: left > 0
+        ? "لم تُجب عن " + left + " من الأسئلة. بعد التسليم لا يمكنك التعديل."
+        : "أجبت عن كل الأسئلة. بعد التسليم لا يمكنك التعديل.",
+      actions: [
+        { label: "تسليم الآن", primary: true, fn: function () { finish("submit"); } },
+        { label: "العودة للأسئلة" }
+      ]
+    });
+  }
+
+  /* ---- كشف الغش ---- */
+  function flag(type, label) {
+    if (S.status !== "running") return;
+    var now = Date.now();
+    if (now - lastFlag < 1500) return;
+    lastFlag = now;
+    S.violations.push({ t: now, type: type, label: label });
+    save();
+    updateViol();
+    var n = S.violations.length;
+    if (n >= EXAM.maxViolations) { finish("cheat"); return; }
+    var remaining = EXAM.maxViolations - n;
+    openDlg({
+      tone: "danger",
+      title: "تم رصد محاولة غش",
+      text: label + ". هذه المحاولة رقم " + n + " من " + EXAM.maxViolations + ". إن تكرر الأمر " + remaining + (remaining === 1 ? " مرة أخرى" : " مرات أخرى") + " يُغلق الامتحان فورًا، والوقت لا يزال يجري.",
+      actions: [{ label: "العودة إلى الامتحان", primary: true, fn: function () { if (fsEntered && !document.fullscreenElement) enterFs(); } }]
+    });
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) flag("tab", "غادرت صفحة الامتحان إلى تبويب أو تطبيق آخر");
+  });
+  window.addEventListener("blur", function () {
+    flag("blur", "خرجت من نافذة الامتحان");
+  });
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement && fsEntered && S.status === "running") {
+      flag("fullscreen", "خرجت من وضع ملء الشاشة");
+    }
+  });
+  ["copy", "cut", "paste"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      if (S.status !== "running") return;
+      e.preventDefault();
+      flag(ev, "حاولت استخدام النسخ أو اللصق");
+    });
+  });
+  document.addEventListener("contextmenu", function (e) {
+    if (S.status !== "running") return;
+    e.preventDefault();
+    flag("menu", "حاولت فتح قائمة النقر بالزر الأيمن");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (S.status !== "running") return;
+    var k = (e.key || "").toLowerCase();
+    var mod = e.ctrlKey || e.metaKey;
+    var bad = k === "f12" || k === "printscreen" ||
+      (mod && ["c", "v", "x", "u", "s", "p", "a"].indexOf(k) > -1) ||
+      (mod && e.shiftKey && ["i", "j", "c"].indexOf(k) > -1);
+    if (bad) { e.preventDefault(); flag("key", "حاولت استخدام اختصار ممنوع"); }
+  });
+  document.addEventListener("keyup", function (e) {
+    if (S.status === "running" && (e.key || "").toLowerCase() === "printscreen") flag("key", "حاولت التقاط الشاشة");
+  });
+  window.addEventListener("beforeunload", function (e) {
+    if (S.status === "running") { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  /* ---- النهاية والنتيجة ---- */
+  function finish(reason) {
+    if (S.status !== "running") return;
+    S.status = "done";
+    S.reason = reason;
+    S.finishedAt = Date.now();
+    save();
+    clearInterval(tickId);
+    closeDlg();
+    leaveFs();
+    renderResult();
+  }
+
+  function timeStr(t) {
+    var d = new Date(t);
+    return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+
+  function renderResult() {
+    var r = REASONS[S.reason] || REASONS.submit;
+    var badge = $("r-badge");
+    badge.textContent = r.badge;
+    badge.className = "badge " + r.cls;
+    $("r-reason").textContent = r.text;
+    var score = 0;
+    EXAM.questions.forEach(function (q, i) { if (S.answers[i] === q.answer) score++; });
+    var answered = Object.keys(S.answers).length;
+    var sc = $("r-score");
+    sc.textContent = "";
+    sc.appendChild(document.createTextNode(String(score)));
+    sc.appendChild(el("small", null, " / " + TOTAL));
+    $("r-detail").textContent = "أجبت عن " + answered + " من " + TOTAL + " أسئلة، وكانت " + score + " منها صحيحة (" + Math.round(score / TOTAL * 100) + "%).";
+    $("r-student").textContent = "الطالب: " + S.name + " — وقت الإغلاق " + timeStr(S.finishedAt);
+    var log = $("r-log");
+    log.textContent = "";
+    S.violations.forEach(function (v) {
+      var li = el("li");
+      li.appendChild(el("time", null, timeStr(v.t)));
+      li.appendChild(el("span", null, v.label));
+      log.appendChild(li);
+    });
+    $("r-nolog").hidden = S.violations.length > 0;
+    show("result");
+  }
+
+  /* ---- ربط الأزرار ---- */
+  $("btn-start").addEventListener("click", startExam);
+  $("name").addEventListener("keydown", function (e) { if (e.key === "Enter") startExam(); });
+  $("btn-prev").addEventListener("click", function () {
+    if (S.current > 0) { S.current--; save(); renderQuestion(); }
+  });
+  $("btn-next").addEventListener("click", function () {
+    if (S.current < TOTAL - 1) { S.current++; save(); renderQuestion(); }
+    else confirmSubmit();
+  });
+  $("btn-reset").addEventListener("click", function () {
+    S = fresh();
+    save();
+    $("name").value = "";
+    $("agree").checked = false;
+    show("start");
+  });
+
+  /* ---- التشغيل ---- */
+  buildStart();
+  if (S.status === "running") {
+    if (Date.now() >= S.endsAt) {
+      S.endsAt = Math.min(S.endsAt, Date.now());
+      finish("time");
+    } else {
+      openExam();
+      flag("reload", "أعدت تحميل الصفحة أثناء الامتحان");
+    }
+  } else if (S.status === "done") {
+    renderResult();
+  } else {
+    show("start");
+  }
+})();
+</script>
+
+</body>
+</html>
